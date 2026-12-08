@@ -14,8 +14,13 @@ import Evaluation from './pages/admin/Evaluation.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 export default function App() {
+  // BASE_URL mengikuti `base` di vite.config.js ('/' saat dev,
+  // '/SIPADU-Kecamatan-Panakkukang/' di GitHub Pages) supaya route
+  // cocok meski aplikasi di-host di sub-path.
+  const basename = import.meta.env.BASE_URL.replace(/\/$/, '')
+
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <SiteHeader />
       <Routes>
         <Route path="/" element={<Landing />} />
