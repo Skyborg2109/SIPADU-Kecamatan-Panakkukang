@@ -10,13 +10,18 @@ complaints into Supabase and feeds a Linear SVM classifier. `README.md` is the u
 npm install
 npm run dev        # vite dev server
 npm run build      # vite build -> dist/
-npm run lint       # oxlint (the ONLY automated check)
+npm run lint       # oxlint (the only local check; CI runs only build)
 npm run preview    # serve dist/
 ```
 
+- Because of `base`, `npm run dev` and `npm run preview` serve at
+  `http://localhost:5173/SIPADU-Kecamatan-Panakkukang/` (`/` 302-redirects there); open the URL
+  Vite prints, not `localhost:5173`.
+
 - There is **no test suite, no typecheck (plain .js/.jsx, no tsconfig), no formatter, and no
-  CI/pre-commit**. The workspace is also not a git repository, so don't count on `git diff`
-  or history.
+  pre-commit hook**. The only CI is `.github/workflows/deploy.yml` (build + deploy to GitHub Pages
+  on push to `main`). The repo is a real git repo: `origin` is
+  `Skyborg2109/SIPADU-Kecamatan-Panakkukang`, branch `main`.
 - `npm run lint` exits 0 but always prints two pre-existing `react(set-state-in-effect)`
   warnings in `src/lib/hooks.js` (the intentional `!isSupabaseConfigured` early-return
   branches) — don't chase them. Lint a single path with `npx oxlint <path>`.
@@ -30,6 +35,27 @@ python train_svm.py --csv dataset.csv   # metrics.json, model.joblib, classifica
 
 Run it from `python/`: `--csv` and all three outputs are resolved relative to cwd, and each run
 overwrites the previous outputs.
+
+## Deploy (GitHub Pages)
+
+- Live at `https://skyborg2109.github.io/SIPADU-Kecamatan-Panakkukang/` — a **project site**, so
+  everything is served under `/SIPADU-Kecamatan-Panakkukang/`. `base` in `vite.config.js` must
+  match the repo name; if it does not, every `/assets/*` request 404s and the page is blank.
+- Push to `main` runs `.github/workflows/deploy.yml` (`npm ci` → `npm run build` → upload
+  `dist/`), so `package-lock.json` must stay in sync. Build-time env comes from repo secrets
+  `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`; without them the build still succeeds and the
+  app shows the "not configured" banner. `dist/` is gitignored — never commit build output.
+- The repo's Pages setting must be **Source: GitHub Actions**. If it is "Deploy from a branch",
+  Pages serves the raw source (`index.html` points at `/src/main.jsx`), the console shows a
+  `main.jsx` 404, and the site is blank — that was the original bug. Check the Pages setting
+  before touching code when the site goes blank.
+- `BrowserRouter` gets `basename` from `import.meta.env.BASE_URL` (`src/App.jsx`); route paths
+  stay `'/admin/...'` in code. Use `Link`/`Navigate`/`useNavigate` (basename-aware) rather than
+  raw `<a href="/...">` or `window.location`.
+- GitHub Pages has no SPA rewrite: `public/404.html` redirects unknown paths to
+  `index.html?/path`, and the inline script in `index.html` restores the path (spa-github-pages
+  pattern, `pathSegmentsToKeep = 1`). Deep links like `/pengaduan` or `/admin` depend on this —
+  keep both halves in sync if you edit them.
 
 ## Gotchas
 
@@ -75,7 +101,8 @@ overwrites the previous outputs.
 
 - Routes are declared manually in `src/App.jsx`; adding a page means editing that file, wrapping
   admin routes in `<RequireAdmin>`, and rendering the page inside `AdminLayout` for the sidebar.
-  `BrowserRouter` is used, so `/admin/*` deep links depend on SPA fallback.
+  `BrowserRouter` uses a `basename` derived from `import.meta.env.BASE_URL`, so deep links like
+  `/admin/*` only work with the `public/404.html` SPA fallback (see Deploy).
 - Data access is centralized in `src/lib/hooks.js` (`useAuth`, `useComplaints`, `useToast`).
   Pages do not call Supabase directly — except the public form insert in
   `src/pages/ComplaintForm.jsx`.
